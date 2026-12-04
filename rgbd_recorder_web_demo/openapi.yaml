@@ -16,13 +16,23 @@ paths:
   /v1/preview/rgb:
     get:
       summary: Get the latest RGB preview frame
-      description: Requests keep the RGB topic subscribed for three seconds. Poll only while the preview is visible.
+      description: Requests keep the RGB topic subscribed for three seconds. Request frames only while the preview is visible.
+      parameters:
+        - name: after
+          in: query
+          description: Frame ID from the previous response. Wait briefly for a newer frame.
+          schema: {type: string}
       responses:
         '200':
-          description: Latest JPEG from the RGB topic
+          description: Latest 428 by 240 JPEG from the RGB topic
+          headers:
+            X-RGBD-Preview-Frame:
+              description: Frame ID for the next request
+              schema: {type: string}
           content:
             image/jpeg:
               schema: {type: string, format: binary}
+        '204': {description: No new preview frame during the wait}
         '401': {description: Missing or invalid API token}
         '503': {description: Waiting for a recent RGB frame}
   /v1/episodes:

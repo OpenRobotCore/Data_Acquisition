@@ -91,19 +91,27 @@ function clearPreviewImage() {
 }
 
 async function refreshPreview(session) {
-  let delay = 300;
+  let delay = 0;
   try {
-    const frame = await (await request("/v1/preview/rgb", { signal: session.controller.signal })).blob();
+    const query = session.frameId ? "?after=" + encodeURIComponent(session.frameId) : "";
+    const response = await request("/v1/preview/rgb" + query, { signal: session.controller.signal });
     if (previewSession !== session) return;
-    const previous = previewUrl;
-    previewUrl = URL.createObjectURL(frame);
-    previewImage.src = previewUrl;
-    previewImage.hidden = false;
-    if (previous) URL.revokeObjectURL(previous);
-    optionalText("preview-status", "");
+    if (response.status === 200) {
+      const frame = await response.blob();
+      if (previewSession !== session) return;
+      session.frameId = response.headers.get("X-RGBD-Preview-Frame");
+      delay = session.frameId ? 0 : 300;
+      const previous = previewUrl;
+      previewUrl = URL.createObjectURL(frame);
+      previewImage.src = previewUrl;
+      previewImage.hidden = false;
+      if (previous) URL.revokeObjectURL(previous);
+      optionalText("preview-status", "");
+    }
   } catch (error) {
     if (previewSession !== session) return;
-    delay = 1000;
+    delay = error.status === 503 ? 250 : 1000;
+    session.frameId = null;
     clearPreviewImage();
     optionalText("preview-status", error.message);
   }
@@ -114,7 +122,7 @@ function updatePreview() {
   preview.querySelector(".preview-toggle").textContent = preview.open ? "收起预览" : "打开预览";
   if (preview.open && !document.hidden) {
     if (!previewSession) {
-      previewSession = { controller: new AbortController(), timer: null };
+      previewSession = { controller: new AbortController(), timer: null, frameId: null };
       optionalText("preview-status", "等待相机 RGB 画面…");
       refreshPreview(previewSession);
     }

@@ -28,7 +28,7 @@ bash scripts/start_rgbd_http_api.sh
 curl -fsS http://127.0.0.1:9527/v1/recorders
 ```
 
-页面展开取景时请求 `GET /v1/preview/rgb`，收到 `200 image/jpeg` 即可显示。首帧尚未到达时返回 `503`，可稍后重试。收起或切到后台后停止请求。查看历史用 `GET /v1/episodes`。若 `local_retention.data` 为真，页面标记「原始帧已归档」，仍可查看组数、时长和标注。
+页面展开取景时请求 `GET /v1/preview/rgb`，收到 `200 image/jpeg` 即可显示 428×240 预览。设备每秒最多编码 15 帧。网页在下一次请求带上响应头 `X-RGBD-Preview-Frame` 的值，如 `?after=12`，等待新帧。暂时没有新帧时返回 `204`。首帧尚未到达时返回 `503`，可稍后重试。收起或切到后台后停止请求。查看历史用 `GET /v1/episodes`。若 `local_retention.data` 为真，页面标记「原始帧已归档」，仍可查看组数、时长和标注。
 
 场景是 `000` 测试、`001` 取线、`002` 摆线、`003` 插接。
 独立部署到平台时，为 `/v1/*` 配置同源反向代理。打开本地 HTML 文件无法连接 API。

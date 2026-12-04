@@ -11,9 +11,9 @@ import re
 import secrets
 from tempfile import NamedTemporaryFile
 import shutil
-from threading import Event, Lock, Thread
+from threading import Condition, Event, Thread
 from time import monotonic
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import cv2
 from cv_bridge import CvBridge, CvBridgeError
@@ -71,57 +71,77 @@ class RosRecorder:
 class RgbPreview:
     """Keep one small JPEG while the HTTP preview has recently been requested."""
 
+    WIDTH = 428
+    HEIGHT = 240
+    FPS = 15
+
     def __init__(self, node, topic):
         self.node = node
         self.topic = topic
         self.bridge = CvBridge()
-        self.lock = Lock()
+        self.changed = Condition()
         self.requested_at = float("-inf")
         self.frame = None
+        self.frame_id = 0
         self.frame_at = float("-inf")
-        self.next_encode_at = 0.0
+        self.pending_image = None
         self.subscription = None
-        self.timer = node.create_timer(0.2, self.update_subscription)
+        self.timer = node.create_timer(1 / self.FPS, self.update_preview)
 
-    def latest(self):
-        now = monotonic()
-        with self.lock:
-            self.requested_at = now
-            if self.frame is None or now - self.frame_at > 3:
+    def latest(self, after):
+        with self.changed:
+            self.requested_at = monotonic()
+            if after == str(self.frame_id):
+                self.changed.wait_for(lambda: after != str(self.frame_id), timeout=0.45)
+            if self.frame is None or monotonic() - self.frame_at > 3:
                 raise ApiError(503, "preview_unavailable")
-            return self.frame
+            if after == str(self.frame_id):
+                return None, self.frame_id
+            return self.frame, self.frame_id
 
-    def update_subscription(self):
-        with self.lock:
+    def update_preview(self):
+        with self.changed:
             watching = monotonic() - self.requested_at < 3
             if not watching:
                 self.frame = None
         # Only ROS executor callbacks create or destroy the subscription.
-        if watching and self.subscription is None:
-            qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)
-            self.subscription = self.node.create_subscription(Image, self.topic, self.on_image, qos)
-        elif not watching and self.subscription is not None:
-            self.node.destroy_subscription(self.subscription)
-            self.subscription = None
-
-    def on_image(self, message):
-        now = monotonic()
-        if now < self.next_encode_at:
+        if not watching:
+            if self.subscription is not None:
+                self.node.destroy_subscription(self.subscription)
+                self.subscription = None
+                self.pending_image = None
             return
-        self.next_encode_at = now + 0.25
+        if self.subscription is None:
+            qos = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE)
+            self.subscription = self.node.create_subscription(Image, self.topic, self.on_image, qos)
+        message, self.pending_image = self.pending_image, None
+        if message is None:
+            return
         try:
             image = self.bridge.imgmsg_to_cv2(message, desired_encoding="bgr8")
             height, width = image.shape[:2]
-            if width > 480:
-                image = cv2.resize(image, (480, max(1, round(height * 480 / width))), interpolation=cv2.INTER_AREA)
+            scale = min(self.WIDTH / width, self.HEIGHT / height)
+            size = (max(1, round(width * scale)), max(1, round(height * scale)))
+            image = cv2.resize(image, size, interpolation=cv2.INTER_AREA)
+            horizontal, vertical = self.WIDTH - size[0], self.HEIGHT - size[1]
+            if horizontal or vertical:
+                # Preserve the full sensor view when the capture aspect ratio differs.
+                image = cv2.copyMakeBorder(image, vertical // 2, vertical - vertical // 2,
+                                           horizontal // 2, horizontal - horizontal // 2,
+                                           cv2.BORDER_CONSTANT)
             ok, jpeg = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 70])
         except (CvBridgeError, ValueError, cv2.error) as exc:
             self.node.get_logger().warning(f"RGB preview encoding failed: {exc}", throttle_duration_sec=5)
             return
         if ok:
-            with self.lock:
+            with self.changed:
                 self.frame = jpeg.tobytes()
-                self.frame_at = now
+                self.frame_id += 1
+                self.frame_at = monotonic()
+                self.changed.notify_all()
+
+    def on_image(self, message):
+        self.pending_image = message
 
 
 class RecorderHandler(BaseHTTPRequestHandler):
@@ -138,7 +158,7 @@ class RecorderHandler(BaseHTTPRequestHandler):
         if self.command == "GET":
             path = urlsplit(self.path).path
             if (path == "/v1/recorders" and code == HTTPStatus.OK
-                    or path == "/v1/preview/rgb" and code in (HTTPStatus.OK, HTTPStatus.SERVICE_UNAVAILABLE)):
+                    or path == "/v1/preview/rgb" and code in (200, 204, 503)):
                 return
         super().log_request(code, size)
 
@@ -234,13 +254,17 @@ class RecorderHandler(BaseHTTPRequestHandler):
 
     def route(self, method, parts):
         if method == "GET" and parts == ["v1", "preview", "rgb"]:
-            jpeg = self.preview.latest()
-            self.send_response(200)
-            self.send_header("Content-Type", "image/jpeg")
-            self.send_header("Content-Length", str(len(jpeg)))
+            after = parse_qs(urlsplit(self.path).query).get("after", [None])[-1]
+            jpeg, frame_id = self.preview.latest(after)
+            self.send_response(204 if jpeg is None else 200)
             self.send_header("Cache-Control", "no-store")
+            if jpeg is not None:
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Content-Length", str(len(jpeg)))
+                self.send_header("X-RGBD-Preview-Frame", str(frame_id))
             self.end_headers()
-            self.wfile.write(jpeg)
+            if jpeg is not None:
+                self.wfile.write(jpeg)
             return
         if method == "GET" and parts == ["v1", "recorders"]:
             online = True
