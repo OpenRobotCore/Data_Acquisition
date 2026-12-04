@@ -4,5 +4,5 @@ align_depth.enable: true
 colorizer.enable: false
 enable_color: true
 enable_depth: true
-depth_module.color_profile: "640x360x15"
-depth_module.depth_profile: "640x360x15"
+depth_module.color_profile: "848x480x30"
+depth_module.depth_profile: "848x480x30"
