@@ -87,6 +87,10 @@ def test_installed_dependencies_never_download_and_build_is_reused(workspace):
     assert 'SETUP_REUSED' in second.stdout
     names = [cmd[0] for cmd in commands(workspace)]
     assert names.count('colcon') == 1
+    build = next(command for command in commands(workspace) if command[0] == 'colcon')
+    assert '--cmake-clean-cache' in build
+    assert '-DPython3_EXECUTABLE=/usr/bin/python3' in build
+    assert '-DPYTHON_EXECUTABLE=/usr/bin/python3' in build
     assert 'curl' not in names and 'apt-get' not in names
 
 
@@ -107,3 +111,14 @@ def test_failed_install_does_not_mark_setup_complete(workspace):
     assert result.returncode != 0
     assert not (workspace[0] / 'install/.rgbd_setup_current').exists()
     assert not any(c[0] == 'colcon' for c in commands(workspace))
+
+
+def test_build_ignores_python_on_path(workspace):
+    tools = workspace[3] / 'mock_bin'
+    python = tools / 'python3'
+    python.write_text('#!/bin/sh\necho "unexpected Python from PATH" >&2\nexit 97\n')
+    python.chmod(0o755)
+    result = run_setup(workspace, PYTHONHOME=str(workspace[3] / 'nonexistent'))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert 'SETUP_READY' in result.stdout
+    assert 'unexpected Python from PATH' not in result.stderr

@@ -39,7 +39,7 @@ ensure_hmobot_config() (
         [[ "$digits" =~ ^[0-9]{6}$ ]] && break
         echo "请输入恰好 6 位数字。" >&2
       done
-      python3 - "$workspace/config/device.example.json" "$stage/device.json" "SN$digits" <<'PY'
+      /usr/bin/python3 - "$workspace/config/device.example.json" "$stage/device.json" "SN$digits" <<'PY'
 import json
 import sys
 from pathlib import Path

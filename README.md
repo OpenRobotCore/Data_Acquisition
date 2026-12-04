@@ -5,7 +5,7 @@
 bash scripts/prepare_rgbd_recorder.sh
 ```
 
-看到 `SETUP_REUSED` 表示环境检查通过，已复用构建。随后选择终端、rqt 或 Web 其中一种入口启动采集。
+看到 `SETUP_REUSED` 表示环境检查通过，已复用构建。准备脚本使用 Ubuntu 的 `/usr/bin/python3` 和 `python3-empy`，重新构建时会刷新本包的 CMake 缓存。随后选择终端、rqt 或 Web 其中一种入口启动采集。
 
 在终端可直接采集：
 ```bash

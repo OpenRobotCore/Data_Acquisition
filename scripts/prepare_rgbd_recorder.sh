@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # First-run dependency installation and source-aware build reuse.
 set -e -o pipefail
+
+# Ubuntu ROS packages and their Python extensions use the system interpreter.
+system_python=/usr/bin/python3
+unset PYTHONHOME
+export PYTHONNOUSERSITE=1
 workspace="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 config_dir="$workspace/src/rgbd_foundationpose_ros/config"
 source "$config_dir/setup_current.env"
@@ -31,7 +36,7 @@ if (( ${#missing[@]} )); then
   if ! apt-cache policy "ros-$RGBD_ROS_DISTRO-ros-base" | grep -Eq 'Candidate: [0-9]'; then
     # Official ROS repository/keyring bootstrap; no downloaded shell is executed.
     version="$(curl -fsSL https://api.github.com/repos/ros-infrastructure/ros-apt-source/releases/latest |
-      python3 -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')"
+      "$system_python" -c 'import json,sys; print(json.load(sys.stdin)["tag_name"])')"
     download_dir="$(mktemp -d)"
     deb="$download_dir/ros2-apt-source.deb"
     curl -fL "https://github.com/ros-infrastructure/ros-apt-source/releases/download/${version}/ros2-apt-source_${version}.${RGBD_UBUNTU_CODENAME}_all.deb" -o "$deb"
@@ -47,10 +52,11 @@ if (( ${#missing[@]} )); then
   "${elevate[@]}" apt-get install -y "${missing[@]}"
 fi
 source "$ros_prefix/setup.bash"
-fingerprint="$(python3 - "$workspace" "$ros_prefix" <<'PY'
+fingerprint="$("$system_python" - "$workspace" "$ros_prefix" <<'PY'
 import hashlib, pathlib, sys
 root = pathlib.Path(sys.argv[1]).resolve()
-h = hashlib.sha256((str(root) + sys.version + sys.argv[2]).encode())
+h = hashlib.sha256((str(root) + sys.executable + sys.version + sys.argv[2]).encode())
+h.update((root / 'scripts' / 'prepare_rgbd_recorder.sh').read_bytes())
 for p in sorted((root / 'src' / 'rgbd_foundationpose_ros').rglob('*')):
     if not p.is_file() or any(x in {'__pycache__', '.pytest_cache'} for x in p.parts):
         continue
@@ -64,16 +70,19 @@ PY
 stamp="$workspace/install/.rgbd_setup_current"
 if [[ -f "$workspace/install/local_setup.bash" && -f "$stamp" && "$(cat "$stamp")" == "$fingerprint" ]]; then
   source "$workspace/install/local_setup.bash"
-  if python3 -c 'from rgbd_foundationpose_ros.srv import EpisodeControl; from rgbd_foundationpose_ros.msg import RecorderStatus; from rgbd_foundationpose_ros.rgbd_recorder_backend_node import RGBDFrameSaverNode; from rgbd_foundationpose_ros.rqt_rgbd_recorder_plugin import RQTRGBDRecorderPlugin'; then
+  if "$system_python" -c 'from rgbd_foundationpose_ros.srv import EpisodeControl; from rgbd_foundationpose_ros.msg import RecorderStatus; from rgbd_foundationpose_ros.rgbd_recorder_backend_node import RGBDFrameSaverNode; from rgbd_foundationpose_ros.rqt_rgbd_recorder_plugin import RQTRGBDRecorderPlugin'; then
     echo "SETUP_REUSED: dependencies installed; workspace build unchanged."
     exit 0
   fi
 fi
 echo "Building the RGB-D recorder workspace: $workspace"
 cd -- "$workspace"
-colcon build --symlink-install --packages-select rgbd_foundationpose_ros --cmake-args -DBUILD_TESTING=OFF
+# Reconfigure this package to discard a Python path cached by a failed build.
+"$system_python" "$(command -v colcon)" build --symlink-install --packages-select rgbd_foundationpose_ros \
+  --cmake-clean-cache --cmake-args -DBUILD_TESTING=OFF \
+  "-DPython3_EXECUTABLE=$system_python" "-DPYTHON_EXECUTABLE=$system_python"
 source "$workspace/install/local_setup.bash"
-python3 - <<'PY'
+"$system_python" - <<'PY'
 from rgbd_foundationpose_ros.msg import RecorderStatus
 from rgbd_foundationpose_ros.srv import EpisodeControl
 from rgbd_foundationpose_ros.rgbd_recorder_backend_node import RGBDFrameSaverNode

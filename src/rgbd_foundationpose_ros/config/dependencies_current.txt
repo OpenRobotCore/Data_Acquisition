@@ -3,6 +3,7 @@ build-essential
 cmake
 python3
 python3-setuptools
+python3-empy
 python3-colcon-common-extensions
 python3-numpy
 python3-opencv
