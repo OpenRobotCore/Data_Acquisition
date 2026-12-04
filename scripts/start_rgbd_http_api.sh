@@ -10,7 +10,7 @@ fi
 source "${RGBD_ROS_PREFIX:-/opt/ros/$RGBD_ROS_DISTRO}/setup.bash"
 source "$RGBD_WORKSPACE/install/local_setup.bash"
 auth_args=()
-if [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hmobot/rgbd-api-open" ]]; then
+if [[ "${RGBD_API_REQUIRE_TOKEN:-0}" != 1 && -z "${RGBD_API_TOKEN:-}" ]]; then
   auth_args+=(--no-token)
 fi
 exec python3 "$RGBD_WORKSPACE/services/recorder_http_current.py" --host 0.0.0.0 --web-dir "$RGBD_WORKSPACE/rgbd_recorder_web_demo" "${auth_args[@]}" "$@"

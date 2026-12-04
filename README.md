@@ -57,8 +57,8 @@ bash scripts/start_rgbd_http_api.sh
 网页上的「RGB 取景」可在采集前确认取景。HTTP 服务按需订阅 ROS 2 彩色图像话题，以最多 4 FPS 输出宽度不超过 480 像素的 JPEG，采集仍使用原始图像话题。使用自定义相机话题时给 HTTP 脚本传 `--color-topic /path/to/image_raw`。关闭预览或切到后台标签页会停止取图，约三秒无请求后服务退订。网页成功开始采集时会自动收起预览。
 HTTP 服务过滤正常状态和预览轮询日志，保留启停、标注、下载及其他 HTTP 错误日志。
 启动脚本默认监听 `0.0.0.0:9527`，同时提供工程内 `rgbd_recorder_web_demo/` 页面和同源的 `/v1/` 接口。手机或其他电脑在可达的局域网内访问 `http://<采集设备IP>:9527/`。在设备上运行 `hostname -I` 查看 IP。
-默认鉴权模式下，首次局域网启动会为当前用户生成访问令牌。运行 `cat "${XDG_CONFIG_HOME:-$HOME/.config}/hmobot/rgbd-api.token"` 查看，在网页「连接设置」输入。也可以用环境变量 `RGBD_API_TOKEN` 指定已有令牌。
-免令牌设备允许所有能访问服务端口的客户端查看数据和控制采集。单次启动可传 `--no-token`；要在本机持续启用，创建 `${XDG_CONFIG_HOME:-$HOME/.config}/hmobot/rgbd-api-open` 空文件并重启 HTTP 服务。删除该文件后重启即可恢复默认鉴权。
+网页默认免令牌连接，能访问 9527 端口的客户端可以查看数据和控制采集。
+需要令牌鉴权时，可用 `RGBD_API_REQUIRE_TOKEN=1 bash scripts/start_rgbd_http_api.sh` 启动。使用 systemd 时，将 `RGBD_API_REQUIRE_TOKEN=1` 写入 `${XDG_CONFIG_HOME:-$HOME/.config}/hmobot/rgbd-services.env`，再重启 `rgbd-http-api-lan.service`。运行 `cat "${XDG_CONFIG_HOME:-$HOME/.config}/hmobot/rgbd-api.token"` 查看自动生成的令牌，在网页「连接设置」输入。设置 `RGBD_API_TOKEN` 则启用鉴权并使用指定的令牌。
 可用 `--host 127.0.0.1` 限定本机，或用 `--web-dir /path/to/web` 加载同事发布的页面。对外部署可使用 HTTPS 反向代理。接口说明在 `rgbd_recorder_web_demo/openapi.yaml`。
 
 
@@ -72,7 +72,7 @@ bash scripts/install_rgbd_services.sh --on-boot
 ```
 
 脚本会运行准备流程，将工程里的两个服务模板安装到 `${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/`，记录当前工作区路径并启动服务。`--on-boot` 通过 `loginctl enable-linger` 让采集账号开机后无需登录即可启动。省略该参数也会启用两个服务，用户服务随账号登录启动。
-新设备使用自己的 IP 和 9527 端口。若设备需要免令牌，可创建上文的 `rgbd-api-open` 标记，然后重启 HTTP 服务。按需在 `${XDG_CONFIG_HOME:-$HOME/.config}/hmobot/rgbd-services.env` 写入 `ROS_DOMAIN_ID=12` 或 `RGBD_OUTPUT_DIR=/path/to/data`，再重启两个服务。
+新设备使用自己的 IP 和 9527 端口。默认免令牌访问。按需在 `${XDG_CONFIG_HOME:-$HOME/.config}/hmobot/rgbd-services.env` 写入 `ROS_DOMAIN_ID=12` 或 `RGBD_OUTPUT_DIR=/path/to/data`，再重启两个服务。
 
 ```bash
 systemctl --user is-active rgbd-recorder-live.service rgbd-http-api-lan.service
