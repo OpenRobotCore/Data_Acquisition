@@ -1,0 +1,15 @@
+/data/
+/raw/
+/.*.state/
+/build/
+/install/
+/log/
+/logs/
+*.log
+__pycache__/
+*.py[cod]
+.pytest_cache/
+/config/device.json
+/config/upload.json
+.env
+*.token

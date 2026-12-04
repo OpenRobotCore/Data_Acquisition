@@ -1,0 +1,18 @@
+[Unit]
+Description=RGB-D camera and ROS 2 recorder
+
+[Service]
+Type=exec
+Environment=ROS_LOCALHOST_ONLY=0
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=%E/hmobot/rgbd-workspace.env
+EnvironmentFile=-%E/hmobot/rgbd-services.env
+ExecStart=/bin/bash -c 'cd -- "$${RGBD_SERVICE_WORKSPACE}" && exec /bin/bash scripts/start_rgbd_recorder.sh --api-mode'
+Restart=on-failure
+RestartSec=3s
+KillSignal=SIGINT
+KillMode=mixed
+TimeoutStopSec=30s
+
+[Install]
+WantedBy=default.target

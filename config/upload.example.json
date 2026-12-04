@@ -1,0 +1,8 @@
+{
+  "ssh_target": "hm@192.168.8.26",
+  "remote_dir": "/data/Data_Acquisition/raw",
+  "ssh_identity_file": "~/.ssh/hmobot_raw_sync_ed25519",
+  "ssh_known_hosts_file": "~/.ssh/hmobot_raw_sync_known_hosts",
+  "bwlimit_kib": 1024,
+  "idle_grace_sec": 30
+}

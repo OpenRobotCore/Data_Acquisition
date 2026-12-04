@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for pending RGB-D captures as %i
+
+[Timer]
+OnBootSec=45s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,13 @@
+[Unit]
+Description=Upload pending RGB-D captures as %i
+After=network.target
+
+[Service]
+Type=oneshot
+User=%i
+EnvironmentFile=/etc/hmobot/rgbd-upload.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/bin/bash -c 'exec /bin/bash "$${RGBD_UPLOAD_WORKSPACE}/scripts/upload_rgbd_sessions.sh" --pending'
+TimeoutStartSec=infinity
+Nice=10
+IOSchedulingClass=idle

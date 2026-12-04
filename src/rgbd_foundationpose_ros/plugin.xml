@@ -1,0 +1,19 @@
+<library path="">
+  <class
+    name="rgbd_foundationpose_recorder"
+    type="rgbd_foundationpose_ros.rqt_rgbd_recorder_plugin.RQTRGBDRecorderPlugin"
+    base_class_type="rqt_gui_py::Plugin">
+    <description>
+      rqt plugin for previewing RealSense RGB-D streams and controlling FoundationPose dataset recording.
+    </description>
+
+    <qtgui>
+      <group>
+        <label>FoundationPose</label>
+      </group>
+      <label>RGB-D FoundationPose Recorder</label>
+      <statustip>Preview RealSense RGB-D streams and record FoundationPose datasets.</statustip>
+    </qtgui>
+
+  </class>
+</library>

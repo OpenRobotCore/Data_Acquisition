@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RGB-D 采集台</title>
+  <link rel="stylesheet" href="/styles.css?v=5">
+  <script defer src="/app.js?v=7"></script>
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <h1>RGB-D 采集</h1>
+      <span id="connection" class="connection" role="status">连接中</span>
+    </header>
+
+    <section class="panel capture" aria-label="采集控制">
+      <fieldset id="scenes">
+        <legend>选择场景</legend>
+        <div class="scene-grid">
+          <label><input type="radio" name="scene" value="000"><span>测试<b>000</b></span></label>
+          <label><input type="radio" name="scene" value="001"><span>取线<b>001</b></span></label>
+          <label><input type="radio" name="scene" value="002"><span>摆线<b>002</b></span></label>
+          <label><input type="radio" name="scene" value="003"><span>插接<b>003</b></span></label>
+        </div>
+      </fieldset>
+
+      <details class="preview" id="preview">
+        <summary><span>RGB 取景</span><span class="preview-toggle">打开预览</span></summary>
+        <div class="viewfinder">
+          <img id="preview-image" class="preview-image" alt="相机实时取景" hidden>
+          <p id="preview-status" role="status" hidden></p>
+        </div>
+      </details>
+
+      <p id="notice" role="status" class="notice" hidden></p>
+
+      <button id="start" class="primary" disabled>请先选择场景</button>
+      <button id="stop" class="primary stop" hidden disabled>停止并保存</button>
+
+      <section class="session" aria-label="场次结果">
+        <div class="session-head">
+          <span id="session-title">当前场次</span>
+          <span id="state" class="state" role="status">待开始</span>
+        </div>
+        <dl class="metrics">
+          <div><dt>已保存组数</dt><dd id="frames">0</dd></div>
+          <div><dt>采集时长</dt><dd id="elapsed">00:00:00</dd></div>
+        </dl>
+        <p id="episode" class="episode" hidden></p>
+        <p id="started-at" class="session-meta" hidden></p>
+        <p id="session-note" class="session-meta" hidden></p>
+      </section>
+
+    </section>
+
+    <details class="panel disclosure" id="history">
+      <summary>采集记录</summary>
+      <div class="disclosure-body">
+        <button id="refresh" class="secondary">刷新记录</button>
+        <ul id="episodes" class="episode-list"></ul>
+        <section id="detail" class="detail" hidden>
+          <h2 id="detail-title"></h2>
+          <form id="label-form">
+            <label for="result">结果</label>
+            <select id="result"><option value="unknown">待确认</option><option value="success">成功</option><option value="failed">失败</option></select>
+            <label for="notes">备注</label>
+            <input id="notes" maxlength="2048">
+            <button type="submit" class="secondary">保存标注</button>
+          </form>
+          <details class="files">
+            <summary>场次文件</summary>
+            <div id="artifacts" class="artifacts"></div>
+          </details>
+        </section>
+      </div>
+    </details>
+
+    <details class="settings">
+      <summary>连接设置</summary>
+      <form id="auth-form" class="panel">
+        <p id="device">等待采集服务</p>
+        <label for="token">API 令牌</label>
+        <input id="token" type="password" autocomplete="off">
+        <button type="submit" class="secondary">连接</button>
+      </form>
+    </details>
+  </main>
+</body>
+</html>

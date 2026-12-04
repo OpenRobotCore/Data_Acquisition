@@ -1,0 +1,20 @@
+[Unit]
+Description=RGB-D Web page and HTTP API
+Wants=rgbd-recorder-live.service
+After=rgbd-recorder-live.service
+PartOf=rgbd-recorder-live.service
+
+[Service]
+Type=exec
+Environment=ROS_LOCALHOST_ONLY=0
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=%E/hmobot/rgbd-workspace.env
+EnvironmentFile=-%E/hmobot/rgbd-services.env
+ExecStart=/bin/bash -c 'cd -- "$${RGBD_SERVICE_WORKSPACE}" && exec /bin/bash scripts/start_rgbd_http_api.sh'
+Restart=on-failure
+RestartSec=3s
+KillSignal=SIGINT
+TimeoutStopSec=15s
+
+[Install]
+WantedBy=default.target

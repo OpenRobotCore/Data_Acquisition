@@ -1,0 +1,8 @@
+# Flat parameter mapping consumed by the installed rs_launch.py.
+# D405 uses the depth module for both streams. Profiles are width x height x FPS.
+align_depth.enable: true
+colorizer.enable: false
+enable_color: true
+enable_depth: true
+depth_module.color_profile: "640x360x15"
+depth_module.depth_profile: "640x360x15"

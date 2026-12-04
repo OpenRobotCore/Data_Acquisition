@@ -1,0 +1,123 @@
+openapi: 3.0.3
+info:
+  title: RGB-D Recorder API
+  version: 1.0.0
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+  - {}
+paths:
+  /v1/recorders:
+    get:
+      summary: Read device and ROS backend status
+      responses:
+        '200': {description: Recorder list with online status, frame statistics and free space}
+  /v1/preview/rgb:
+    get:
+      summary: Get the latest RGB preview frame
+      description: Requests keep the RGB topic subscribed for three seconds. Poll only while the preview is visible.
+      responses:
+        '200':
+          description: Latest JPEG from the RGB topic
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+        '401': {description: Missing or invalid API token}
+        '503': {description: Waiting for a recent RGB frame}
+  /v1/episodes:
+    get:
+      summary: List up to 100 sealed episodes
+      responses:
+        '200': {description: Object containing episodes array}
+    post:
+      summary: Start an episode
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scene_code]
+              properties:
+                scene_code: {type: string, enum: ['000', '001', '002', '003']}
+                capture_conditions:
+                  type: object
+                  additionalProperties: true
+                  example: {lighting: backlit, camera_distance_mm: 300}
+      responses:
+        '202': {description: Accepted, starting or recording}
+        '200': {description: The same request already completed}
+        '409': {description: Recorder busy or conflicting key}
+        '503': {description: ROS backend unavailable}
+  /v1/episodes/{id}:
+    parameters:
+      - $ref: '#/components/parameters/EpisodeId'
+    get:
+      summary: Read episode status
+      responses:
+        '200': {description: 'Current or sealed episode. Sealed results include sn, capture_date, capture_conditions and storage_path.'}
+        '404': {description: Unknown episode}
+    patch:
+      summary: Label a sealed episode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [result]
+              properties:
+                result: {type: string, enum: [success, failed, unknown]}
+                notes: {type: string}
+      responses:
+        '200': {description: Episode with updated label}
+        '409': {description: Episode not sealed}
+  /v1/episodes/{id}/stop:
+    parameters:
+      - $ref: '#/components/parameters/EpisodeId'
+    post:
+      summary: Stop and seal the named episode
+      responses:
+        '200': {description: Sealed or previously sealed episode}
+        '409': {description: Episode ID mismatch}
+  /v1/episodes/{id}/artifacts:
+    parameters:
+      - $ref: '#/components/parameters/EpisodeId'
+    get:
+      summary: List file paths, byte counts and download URLs
+      responses:
+        '200': {description: Object containing files array}
+        '409': {description: Episode not sealed}
+  /v1/episodes/{id}/artifacts/{path}:
+    parameters:
+      - $ref: '#/components/parameters/EpisodeId'
+      - name: path
+        in: path
+        required: true
+        schema: {type: string}
+    get:
+      summary: Download a listed file by its relative path
+      responses:
+        '200':
+          description: File bytes
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '404': {description: File not found}
+components:
+  parameters:
+    EpisodeId:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, pattern: '^00[0-3]_[0-9]{8}_[0-9]{6}(_[A-Za-z0-9][A-Za-z0-9_-]{0,63})?$'}
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer

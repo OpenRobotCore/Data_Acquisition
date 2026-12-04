@@ -1,0 +1,15 @@
+string operation
+string scene_code
+string episode_id
+string request_id
+string capture_conditions_json
+---
+bool success
+string error_code
+string message
+string episode_id
+string scene_code
+bool recording
+uint64 saved_frames
+float64 elapsed_sec
+float64 last_frame_age_sec

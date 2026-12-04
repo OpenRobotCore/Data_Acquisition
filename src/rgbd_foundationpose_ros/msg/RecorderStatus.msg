@@ -1,0 +1,9 @@
+bool recording
+float64 elapsed_sec
+uint64 saved_frames
+uint64 recorded_frames
+string output_dir
+bool has_rgbd
+float64 last_frame_age_sec
+string last_error
+string stop_reason
